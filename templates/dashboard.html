@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Audit History & Analytics Dashboard — MAD System{% endblock %}
+
+{% block hero %}
+<section class="hero-section">
+    <h2 class="hero-title">
+        <span class="accent">Analytics</span> &amp; Audit History
+    </h2>
+    <p class="hero-subtitle">
+        System telemetry, inference history, and forensic audit logging stored securely in SQLite.
+    </p>
+</section>
+{% endblock %}
+
+{% block content %}
+<!-- Privacy & Retention Notice -->
+<div class="privacy-banner">
+    <svg fill="none" viewBox="0 0 24 24" stroke-width="2" width="22" height="22">
+        <path stroke-linecap="round" stroke-linejoin="round"
+            d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+    </svg>
+    <div>
+        <strong>Data Protection &amp; Compliance:</strong> Audit records contain metadata, timestamps, and model scores only. In compliance with biometric privacy guidelines, raw facial imagery is never saved to disk.
+    </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-title">Total Scans Executed</div>
+        <div class="kpi-value">{{ stats.total_scans }}</div>
+        <div class="kpi-meta">All modules combined</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-title">Bona Fide Evaluations</div>
+        <div class="kpi-value text-safe">{{ stats.bona_fide_count }}</div>
+        <div class="kpi-meta">Likely genuine samples</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-title">Morph Attacks Flagged</div>
+        <div class="kpi-value text-danger">{{ stats.morphed_count }}</div>
+        <div class="kpi-meta">Flagged above threshold</div>
+    </div>
+
+    <div class="kpi-card">
+        <div class="kpi-title">Mean Confidence</div>
+        <div class="kpi-value">{{ stats.avg_confidence }}%</div>
+        <div class="kpi-meta">Average classifier confidence</div>
+    </div>
+</div>
+
+<!-- Audit Log Table Card -->
+<div class="table-card">
+    <div class="table-header-row">
+        <div>
+            <h3 class="table-title">Recent Verification Log</h3>
+            <p class="table-subtitle">Inspection record of inferences and screening runs.</p>
+        </div>
+
+        <a href="{{ url_for('dashboard.api_export_csv') }}" class="btn-export">
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="2" width="16" height="16">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            <span>Export CSV Report</span>
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Timestamp (UTC)</th>
+                    <th>Module</th>
+                    <th>Target / File</th>
+                    <th>Verdict</th>
+                    <th>Confidence</th>
+                    <th>Bona Fide %</th>
+                    <th>Morphed %</th>
+                    <th>Latency</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if history %}
+                    {% for row in history %}
+                    <tr>
+                        <td class="text-muted">#{{ row.id }}</td>
+                        <td class="nowrap">{{ row.timestamp }}</td>
+                        <td>
+                            <span class="badge-pill badge-neutral">{{ row.module_type }}</span>
+                        </td>
+                        <td class="filename-cell">
+                            {{ row.filename }}
+                        </td>
+                        <td>
+                            {% if 'Bona fide' in row.verdict or ('Match' in row.verdict and 'Non-Match' not in row.verdict and 'No Match' not in row.verdict) %}
+                                <span class="badge-pill badge-safe">{{ row.verdict }}</span>
+                            {% elif 'Morphed' in row.verdict or 'Non-Match' in row.verdict or 'No Match' in row.verdict %}
+                                <span class="badge-pill badge-danger">{{ row.verdict }}</span>
+                            {% else %}
+                                <span class="badge-pill badge-neutral">{{ row.verdict }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ "%.1f"|format(row.confidence) if row.confidence is not none else "—" }}%</td>
+                        <td>{{ "%.1f"|format(row.bonafide_prob) if row.bonafide_prob is not none else "—" }}%</td>
+                        <td>{{ "%.1f"|format(row.morphed_prob) if row.morphed_prob is not none else "—" }}%</td>
+                        <td class="text-muted">{{ "%.0f"|format(row.processing_time_ms) if row.processing_time_ms is not none else "—" }} ms</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="9" class="empty-table-cell">
+                            No audit events logged yet. Perform single MAD or live screening to generate records.
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

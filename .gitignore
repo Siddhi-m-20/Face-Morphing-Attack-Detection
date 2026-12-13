@@ -1,0 +1,28 @@
+# Python virtual environment & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE & OS clutter
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local runtime SQLite database (auto-created on first run by app.py)
+database/*.db
+database/*.db-journal
+database/*.db-wal
+
+# Temporary evaluation or output folders
+eval_report/
+runs/
+_tmp_*/
+*.log
+
+# Local personal study & presentation notes (kept locally, excluded from GitHub)
+PROJECT_GUIDE_FOR_STUDENTS.md
+Morph_Detection_Complete_Code_and_Concepts.pdf
+Morph_Detection_Explainer_Player.html
