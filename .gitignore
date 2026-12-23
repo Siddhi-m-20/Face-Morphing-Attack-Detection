@@ -35,3 +35,11 @@ weights.pth
 weights_40k_3m.pth
 train.csv
 evaluation.csv
+
+# Local extra test images (kept locally, excluded from GitHub)
+demo_test_images/bonafide/2.jpg
+demo_test_images/bonafide/9.jpg
+demo_test_images/bonafide/images.jpg
+demo_test_images/morphed/4.jpg
+demo_test_images/morphed/7.jpg
+demo_test_images/morphed/images (1).jpg
