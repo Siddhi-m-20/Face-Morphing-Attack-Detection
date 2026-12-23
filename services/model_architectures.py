@@ -21,15 +21,18 @@ IMAGENET_STD = [0.229, 0.224, 0.225]
 
 ARCH_RESNET50 = "resnet50"
 ARCH_EFFICIENTNET_B7 = "efficientnet_b7"
+ARCH_CONVNEXT_TINY = "convnext_tiny"
 
 ARCH_DISPLAY_NAMES = {
     ARCH_RESNET50: "ResNet-50",
     ARCH_EFFICIENTNET_B7: "EfficientNet-B7",
+    ARCH_CONVNEXT_TINY: "ConvNeXt-Tiny",
 }
 
 DEFAULT_INPUT_SIZES = {
     ARCH_RESNET50: 256,
     ARCH_EFFICIENTNET_B7: 380,
+    ARCH_CONVNEXT_TINY: 256,
 }
 
 CANONICAL_CLASS_TO_INDEX = {"bonafide": 0, "morphed": 1}
@@ -40,13 +43,15 @@ def normalize_arch_name(name: Optional[str]) -> str:
     if not name:
         return "auto"
     cleaned = name.strip().lower().replace("-", "_").replace(" ", "_")
+    if cleaned in ("convnext_tiny", "convnexttiny", "convnext"):
+        return ARCH_CONVNEXT_TINY
     if cleaned in ("efficientnet_b7", "efficientnetb7", "effnet_b7", "effnetb7", "b7"):
         return ARCH_EFFICIENTNET_B7
     if cleaned in ("resnet50", "resnet_50", "rn50"):
         return ARCH_RESNET50
     if cleaned == "auto":
         return "auto"
-    raise ValueError(f"Unsupported MAD architecture: '{name}'. Expected 'efficientnet_b7' or 'resnet50'.")
+    raise ValueError(f"Unsupported MAD architecture: '{name}'. Expected 'convnext_tiny', 'efficientnet_b7', or 'resnet50'.")
 
 
 def build_resnet50_mad(
@@ -62,6 +67,24 @@ def build_resnet50_mad(
         nn.Linear(num_ftrs, 512),
         nn.ReLU(),
         nn.Dropout(dropout),
+        nn.Linear(512, num_classes),
+    )
+    return net
+
+
+def build_convnext_tiny_mad(
+    pretrained: bool = False,
+    dropout: float = 0.4,
+    num_classes: int = 2,
+) -> nn.Module:
+    """Build ConvNeXt-Tiny S-MAD classifier with the 2-layer GELU MLP head."""
+    weights = models.ConvNeXt_Tiny_Weights.IMAGENET1K_V1 if pretrained else None
+    net = models.convnext_tiny(weights=weights)
+    in_features = cast(nn.Linear, net.classifier[2]).in_features
+    net.classifier[2] = nn.Sequential(
+        nn.Linear(in_features, 512),
+        nn.GELU(),
+        nn.Dropout(p=dropout),
         nn.Linear(512, num_classes),
     )
     return net
@@ -113,15 +136,20 @@ def detect_architecture_from_state_dict(
             meta_arch = None
 
     keys = list(state_dict.keys())
-    has_effnet_keys = any(k.startswith("features.") for k in keys) and any(
-        k.startswith("classifier.") for k in keys
+    has_convnext_keys = any("layer_scale" in k for k in keys) or any(
+        k.startswith("classifier.2.") for k in keys
     )
+    has_effnet_keys = (not has_convnext_keys) and any(
+        k.startswith("features.") for k in keys
+    ) and any(k.startswith("classifier.") for k in keys)
     has_resnet_keys = any(k.startswith("layer4.") for k in keys) and any(
         k.startswith("fc.") for k in keys
     )
 
     if forced != "auto":
         arch = forced
+    elif has_convnext_keys or meta_arch == ARCH_CONVNEXT_TINY:
+        arch = ARCH_CONVNEXT_TINY
     elif has_effnet_keys:
         arch = ARCH_EFFICIENTNET_B7
     elif has_resnet_keys:
@@ -152,6 +180,12 @@ def build_mad_model(
 ) -> nn.Module:
     """Construct a MAD model by normalized architecture name."""
     arch = normalize_arch_name(architecture)
+    if arch == ARCH_CONVNEXT_TINY:
+        return build_convnext_tiny_mad(
+            pretrained=pretrained,
+            dropout=dropout if dropout is not None else 0.4,
+            num_classes=num_classes,
+        )
     if arch == ARCH_EFFICIENTNET_B7:
         return build_efficientnet_b7_mad(
             pretrained=pretrained,
@@ -171,6 +205,9 @@ def build_mad_model(
 def get_gradcam_target_layer(model: nn.Module, architecture: str) -> nn.Module:
     """Return the final convolutional feature layer for Grad-CAM visualization."""
     arch = normalize_arch_name(architecture)
+    if arch == ARCH_CONVNEXT_TINY:
+        convnext = cast(models.ConvNeXt, model)
+        return convnext.features[-1]
     if arch == ARCH_EFFICIENTNET_B7:
         effnet = cast(models.EfficientNet, model)
         return effnet.features[-1]

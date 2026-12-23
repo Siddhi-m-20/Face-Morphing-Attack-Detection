@@ -8,13 +8,13 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
 # Checkpoint settings:
-# Default to weights.pth (ResNet-50 @ 256x256 with calibrated EER metadata),
-# also auto-detecting EfficientNet-B7 checkpoints (e.g., efficientnet_b7_mad.pth @ 380x380).
-MODEL_FILENAME = os.getenv("MAD_MODEL_PATH", "weights.pth")
+# Default to weights_40k_3m_noblend.pth (ConvNeXt-Tiny @ 256x256 with calibrated EER metadata),
+# also auto-detecting ResNet-50 and EfficientNet-B7 checkpoints.
+MODEL_FILENAME = os.getenv("MAD_MODEL_PATH", "weights_40k_3m_noblend.pth")
 MODEL_PATH = Path(MODEL_FILENAME) if Path(MODEL_FILENAME).is_absolute() else (BASE_DIR / MODEL_FILENAME)
 
 # Architecture selection: "auto" detects from checkpoint metadata/keys,
-# or force "resnet50" / "efficientnet_b7".
+# or force "convnext_tiny" / "resnet50" / "efficientnet_b7".
 MAD_ARCHITECTURE = os.getenv("MAD_ARCHITECTURE", "auto").strip().lower()
 EFFICIENTNET_B7_INPUT_SIZE = int(os.getenv("EFFICIENTNET_INPUT_SIZE", "380"))
 
